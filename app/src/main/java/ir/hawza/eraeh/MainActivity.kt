@@ -215,19 +215,18 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onPermissionRequest(request: PermissionRequest?) {
-                runOnUiThread {
-                    try {
-                        request?.grant(request.resources)
-                    } catch (_: Exception) {}
+                request?.let { req ->
+                    runOnUiThread {
+                        try {
+                            req.grant(req.resources)
+                        } catch (_: Exception) {}
+                    }
                 }
             }
 
             override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
                 if (view == null) return
-                customVideoView?.let {
-                    rootContainer.removeView(it)
-                    customVideoCallback?.onCustomViewHidden()
-                }
+                hideCustomVideoView()
                 customVideoView = view
                 customVideoCallback = callback
                 rootContainer.addView(
@@ -241,18 +240,14 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onHideCustomView() {
-                customVideoView?.let { rootContainer.removeView(it) }
-                customVideoView = null
-                customVideoCallback?.onCustomViewHidden()
-                customVideoCallback = null
-                setImmersiveFullscreen(false)
+                hideCustomVideoView()
             }
         }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (customVideoView != null) {
-                    webView.webChromeClient?.onHideCustomView()
+                    hideCustomVideoView()
                     return
                 }
                 webView.evaluateJavascript(
@@ -276,6 +271,14 @@ class MainActivity : AppCompatActivity() {
         })
 
         webView.loadUrl("https://appassets.androidplatform.net/assets/index.html")
+    }
+
+    private fun hideCustomVideoView() {
+        customVideoView?.let { rootContainer.removeView(it) }
+        customVideoView = null
+        customVideoCallback?.onCustomViewHidden()
+        customVideoCallback = null
+        setImmersiveFullscreen(false)
     }
 
     private fun applySystemBarsTheme(isDark: Boolean) {
@@ -418,7 +421,7 @@ class MainActivity : AppCompatActivity() {
         fun beginFile(transferId: String, fileName: String, mimeType: String) {
             try {
                 val safeName = fileName
-                    .replace(Regex("[^a-zA-Z0-9._\-\u0600-\u06FF]+"), "_")
+                    .replace(Regex("[^a-zA-Z0-9._\u0600-\u06FF-]+"), "_")
                     .ifBlank { "eraeh-file.bin" }
                 val exportDir = File(cacheDir, "exports").apply { mkdirs() }
                 val target = File(exportDir, safeName)
