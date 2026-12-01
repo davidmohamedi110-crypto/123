@@ -1,0 +1,65 @@
+name: Build Eraeh Hawza Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Bundle 100% Offline JS Vendor Libraries & Persian/Arabic Fonts
+        run: |
+          mkdir -p app/src/main/assets/vendor app/src/main/assets/fonts
+          curl -fsSL --retry 3 -o app/src/main/assets/vendor/pdf.min.js https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js
+          curl -fsSL --retry 3 -o app/src/main/assets/vendor/pdf.worker.min.js https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js
+          curl -fsSL --retry 3 -o app/src/main/assets/vendor/mammoth.browser.min.js https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js
+          curl -fsSL --retry 3 -o app/src/main/assets/vendor/lame.min.js https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js
+          curl -fsSL --retry 3 -o app/src/main/assets/vendor/mp4-muxer.min.js https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.min.js
+          curl -fsSL --retry 2 -o app/src/main/assets/fonts/Vazirmatn-Regular.woff2 https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/fonts/webfonts/Vazirmatn-Regular.woff2 || true
+          curl -fsSL --retry 2 -o app/src/main/assets/fonts/Vazirmatn-Bold.woff2 https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/fonts/webfonts/Vazirmatn-Bold.woff2 || true
+          curl -fsSL --retry 2 -o app/src/main/assets/fonts/Amiri-Regular.woff2 https://cdn.jsdelivr.net/fontsource/fonts/amiri@latest/arabic-400-normal.woff2 || true
+          curl -fsSL --retry 2 -o app/src/main/assets/fonts/Amiri-Bold.woff2 https://cdn.jsdelivr.net/fontsource/fonts/amiri@latest/arabic-700-normal.woff2 || true
+          ls -lh app/src/main/assets/vendor app/src/main/assets/fonts
+
+      - name: Generate Release Keystore for Installable Signed APK
+        run: |
+          keytool -genkey -v \
+            -keystore release.keystore \
+            -alias eraeh_hawza \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass eraeh2026hawza -keypass eraeh2026hawza \
+            -dname "CN=Eraeh Hawza, OU=Hawza, O=Eraeh, L=Qom, ST=Qom, C=IR"
+          printf 'storeFile=release.keystore\nstorePassword=eraeh2026hawza\nkeyAlias=eraeh_hawza\nkeyPassword=eraeh2026hawza\n' > keystore.properties
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build Signed Release APK
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Prepare Final APK Output
+        run: |
+          mkdir -p output
+          cp app/build/outputs/apk/release/app-release.apk output/Eraeh-Hawza-v1.0.apk
+          ls -lh output/Eraeh-Hawza-v1.0.apk
+
+      - name: Upload Eraeh-Hawza-v1.0.apk Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Eraeh-Hawza-Android-APK
+          path: output/Eraeh-Hawza-v1.0.apk
+          retention-days: 90
